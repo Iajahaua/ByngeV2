@@ -1,0 +1,274 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated BYNGE user profile, synced appearance preferences, and bounded local browsing history.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "User display name from Google Auth."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 0,
+          "maxLength": 254,
+          "description": "User email address (PII — strictly owner-only)."
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 0,
+          "maxLength": 512,
+          "description": "Profile avatar URL."
+        },
+        "appearance": {
+          "type": "object",
+          "description": "Synced UI and playback preferences map (glassIntensity, accent, reducedMotion, posterDensity, heroAutoRotate, hoverAutoPreview)."
+        },
+        "searchHistory": {
+          "type": "array",
+          "description": "Bounded list of up to 15 recent search terms."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "appearance",
+        "searchHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProvider": {
+      "title": "UserProvider",
+      "description": "A streaming provider configured by a user and synced across all signed-in devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique provider slug ID matching the document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the streaming platform."
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 8,
+          "maxLength": 500,
+          "pattern": "^https?://.+$",
+          "description": "Validated external http/https destination URL."
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Short subtitle for the platform."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Short description of the platform."
+        },
+        "monogram": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4,
+          "description": "1-4 character fallback monogram."
+        },
+        "logoUrl": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional custom logo URL (empty string if auto-detected)."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this provider appears in Your Streaming Universe."
+        },
+        "isBuiltIn": {
+          "type": "boolean",
+          "description": "Whether this provider is one of the default built-in platforms."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Ordering weight from 0 to 999."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "url",
+        "tagline",
+        "description",
+        "monogram",
+        "logoUrl",
+        "enabled",
+        "isBuiltIn",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "A saved film or television series in the user's cross-device My List.",
+      "type": "object",
+      "properties": {
+        "itemKey": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^(movie|tv)_[0-9]+$",
+          "description": "Deterministic document ID formatted as movie_<id> or tv_<id>."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "mediaId": {
+          "type": "integer",
+          "description": "TMDB numeric media identifier."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["movie", "tv"],
+          "description": "Format type of the saved title."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Display title of the film or show."
+        },
+        "posterPath": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Poster artwork URL or empty string."
+        },
+        "backdropPath": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Backdrop artwork URL or empty string."
+        },
+        "releaseDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "description": "ISO release date string or empty string."
+        },
+        "voteAverage": {
+          "type": "number",
+          "description": "Average rating from 0 to 10."
+        },
+        "genres": {
+          "type": "array",
+          "description": "Bounded list of up to 10 genre labels."
+        },
+        "addedAt": {
+          "type": "integer",
+          "description": "Epoch milliseconds when added."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "itemKey",
+        "ownerId",
+        "mediaId",
+        "mediaType",
+        "title",
+        "posterPath",
+        "backdropPath",
+        "releaseDate",
+        "voteAverage",
+        "genres",
+        "addedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only user profile, preferences, and bounded search history."
+    },
+    "/users/{userId}/providers/{providerId}": {
+      "schema": {
+        "$ref": "#/entities/UserProvider"
+      },
+      "description": "User's cross-device saved Streaming Providers registry."
+    },
+    "/users/{userId}/watchlist/{itemKey}": {
+      "schema": {
+        "$ref": "#/entities/WatchlistItem"
+      },
+      "description": "User's cross-device My List saved movies and TV series."
+    }
+  }
+}

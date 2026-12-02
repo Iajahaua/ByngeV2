@@ -1,0 +1,6 @@
+{
+  "name": "BYNGE",
+  "description": "Discover. Explore. Experience. A premium cinematic movie and TV discovery platform with unified streaming provider collections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

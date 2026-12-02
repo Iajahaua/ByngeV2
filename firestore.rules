@@ -1,0 +1,375 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Reusable Hardened Security Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidProviderId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidWatchlistKey(key) {
+      return key is string && key.size() >= 3 && key.size() <= 64 && key.matches('^(movie|tv)_[0-9]+$');
+    }
+
+    function isValidHttpUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 500 && url.matches('^https?://.+$');
+    }
+
+    function isValidOptionalUrl(url) {
+      return url is string && (url.size() == 0 || (url.size() >= 8 && url.size() <= 500 && url.matches('^https?://.+$')));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // =========================================================================
+    // Standalone Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidAppearance(app) {
+      return app is map
+        && app.keys().hasAll([
+          'glassIntensity',
+          'accent',
+          'reducedMotion',
+          'posterDensity',
+          'heroAutoRotate',
+          'hoverAutoPreview'
+        ])
+        && app.keys().hasOnly([
+          'glassIntensity',
+          'accent',
+          'reducedMotion',
+          'posterDensity',
+          'heroAutoRotate',
+          'hoverAutoPreview'
+        ])
+        && app.glassIntensity is string
+        && app.glassIntensity.size() <= 16
+        && app.glassIntensity in ['subtle', 'balanced', 'deep']
+        && app.accent is string
+        && app.accent.size() <= 16
+        && app.accent in ['silver', 'platinum', 'pearl']
+        && app.reducedMotion is bool
+        && app.posterDensity is string
+        && app.posterDensity.size() <= 16
+        && app.posterDensity in ['comfortable', 'compact']
+        && app.heroAutoRotate is bool
+        && app.hoverAutoPreview is bool;
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 120));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'appearance',
+          'searchHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'appearance',
+          'searchHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() <= 254
+        && data.photoURL is string
+        && data.photoURL.size() <= 512
+        && isValidAppearance(data.appearance)
+        && isValidStringList(data.searchHistory, 15)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProvider(data, userId, providerId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'name',
+          'url',
+          'tagline',
+          'description',
+          'monogram',
+          'logoUrl',
+          'enabled',
+          'isBuiltIn',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'url',
+          'tagline',
+          'description',
+          'monogram',
+          'logoUrl',
+          'enabled',
+          'isBuiltIn',
+          'sortOrder',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidProviderId(data.id)
+        && data.id == providerId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && isValidHttpUrl(data.url)
+        && data.tagline is string
+        && data.tagline.size() <= 120
+        && data.description is string
+        && data.description.size() <= 300
+        && data.monogram is string
+        && data.monogram.size() >= 1
+        && data.monogram.size() <= 4
+        && isValidOptionalUrl(data.logoUrl)
+        && data.enabled is bool
+        && data.isBuiltIn is bool
+        && data.sortOrder is int
+        && data.sortOrder >= 0
+        && data.sortOrder <= 999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data, userId, itemKey) {
+      return data.keys().hasAll([
+          'itemKey',
+          'ownerId',
+          'mediaId',
+          'mediaType',
+          'title',
+          'posterPath',
+          'backdropPath',
+          'releaseDate',
+          'voteAverage',
+          'genres',
+          'addedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'itemKey',
+          'ownerId',
+          'mediaId',
+          'mediaType',
+          'title',
+          'posterPath',
+          'backdropPath',
+          'releaseDate',
+          'voteAverage',
+          'genres',
+          'addedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidWatchlistKey(data.itemKey)
+        && data.itemKey == itemKey
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.mediaId is int
+        && data.mediaId > 0
+        && data.mediaType is string
+        && data.mediaType.size() <= 10
+        && data.mediaType in ['movie', 'tv']
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.posterPath is string
+        && data.posterPath.size() <= 500
+        && data.backdropPath is string
+        && data.backdropPath.size() <= 500
+        && data.releaseDate is string
+        && data.releaseDate.size() <= 32
+        && data.voteAverage is number
+        && data.voteAverage >= 0
+        && data.voteAverage <= 10
+        && isValidStringList(data.genres, 10)
+        && data.addedAt is int
+        && data.addedAt > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+    match /users/{userId} {
+      // Strict PII isolation: owner-only get, never list /users
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt'])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['appearance', 'updatedAt'])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['searchHistory', 'updatedAt'])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'appearance', 'searchHistory', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Subcollection: Cross-device saved Streaming Providers
+      match /providers/{providerId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidProviderId(providerId)
+          && parentUserExists(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidProviderId(providerId)
+          && isValidUserProvider(incoming(), userId, providerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidProviderId(providerId)
+          && isValidUserProvider(incoming(), userId, providerId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt'])
+            ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['url', 'updatedAt'])
+            ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'url', 'tagline', 'description', 'monogram', 'logoUrl', 'enabled', 'isBuiltIn', 'sortOrder', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidProviderId(providerId)
+          && parentUserExists(userId);
+      }
+
+      // Subcollection: Cross-device My List (Watchlist)
+      match /watchlist/{itemKey} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidWatchlistKey(itemKey)
+          && parentUserExists(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidWatchlistKey(itemKey)
+          && isValidWatchlistItem(incoming(), userId, itemKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidWatchlistKey(itemKey)
+          && isValidWatchlistItem(incoming(), userId, itemKey)
+          && incoming().itemKey == existing().itemKey
+          && incoming().ownerId == existing().ownerId
+          && incoming().mediaId == existing().mediaId
+          && incoming().mediaType == existing().mediaType
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'posterPath',
+            'backdropPath',
+            'releaseDate',
+            'voteAverage',
+            'genres',
+            'addedAt',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidWatchlistKey(itemKey)
+          && parentUserExists(userId);
+      }
+    }
+  }
+}
